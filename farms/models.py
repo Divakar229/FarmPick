@@ -30,3 +30,39 @@ class Farm(models.Model):
 
     def __str__(self):
         return self.name
+
+
+
+
+
+from decimal import Decimal
+class PickPost(models.Model):
+    class Status(models.TextChoices):
+        OPEN = 'open', 'Open'
+        SOLD_OUT = 'sold_out', 'Sold Out'
+        UNAVAILABLE = 'unavailable', 'Unavailable'
+        
+    farm=models.ForeignKey(Farm,on_delete=models.CASCADE,related_name='posts')
+    crop_name = models.CharField(max_length=100)
+    price_per_kg = models.DecimalField(max_digits=8, decimal_places=2,
+                                       validators=[MinValueValidator(Decimal('0.01'))])
+    total_kg = models.DecimalField(max_digits=8, decimal_places=2,
+                                   validators=[MinValueValidator(Decimal('0.01'))])
+    kg_left = models.DecimalField(max_digits=8, decimal_places=2,
+                                  validators=[MinValueValidator(0)])
+    available_from = models.DateField()
+    available_until = models.DateField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    note = models.CharField(max_length=255, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'{self.crop_name} at {self.farm}'
+
+    # optional extra: keep status in step with the quantity
+    def save(self, *args, **kwargs):
+        if self.kg_left == 0 and self.status == self.Status.OPEN:
+            self.status = self.Status.SOLD_OUT
+        elif self.kg_left > 0 and self.status == self.Status.SOLD_OUT:
+            self.status = self.Status.OPEN
+        super().save(*args, **kwargs)
